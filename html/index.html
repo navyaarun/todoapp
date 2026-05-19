@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Todo App</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            padding: 30px;
+            max-width: 500px;
+            width: 100%;
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+            text-align: center;
+            font-size: 28px;
+        }
+        
+        .input-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 25px;
+        }
+        
+        input {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 5px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+        
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        button {
+            padding: 12px 25px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: background 0.3s;
+        }
+        
+        button:hover {
+            background: #5568d3;
+        }
+        
+        ul {
+            list-style: none;
+        }
+        
+        li {
+            background: #f5f5f5;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.3s;
+        }
+        
+        li:hover {
+            background: #efefef;
+            transform: translateX(5px);
+        }
+        
+        li.done {
+            opacity: 0.6;
+        }
+        
+        li.done span {
+            text-decoration: line-through;
+            color: #999;
+        }
+        
+        .todo-text {
+            flex: 1;
+            cursor: pointer;
+            color: #333;
+        }
+        
+        .delete-btn {
+            background: #ff6b6b;
+            padding: 8px 15px;
+            font-size: 14px;
+            margin-left: 10px;
+        }
+        
+        .delete-btn:hover {
+            background: #ee5a52;
+        }
+        
+        .empty {
+            text-align: center;
+            color: #999;
+            padding: 40px 20px;
+            font-size: 18px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📝 My Todo List</h1>
+        
+        <div class="input-group">
+            <input 
+                type="text" 
+                id="todoInput" 
+                placeholder="Add a new todo..."
+                onkeypress="if(event.key==='Enter') addTodo()"
+            >
+            <button onclick="addTodo()">Add</button>
+        </div>
+
+        <ul id="todoList"></ul>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:5000/api';
+
+        // Load todos when page opens
+        function loadTodos() {
+            fetch(API_URL + '/todos')
+                .then(response => response.json())
+                .then(todos => {
+                    const list = document.getElementById('todoList');
+                    
+                    if (todos.length === 0) {
+                        list.innerHTML = '<div class="empty">No todos yet. Add one!</div>';
+                        return;
+                    }
+                    
+                    list.innerHTML = '';
+                    todos.forEach(todo => {
+                        const li = document.createElement('li');
+                        if (todo.done) li.classList.add('done');
+                        
+                        li.innerHTML = `
+                            <span class="todo-text" onclick="toggleTodo(${todo.id}, ${!todo.done})">${todo.title}</span>
+                            <button class="delete-btn" onclick="deleteTodo(${todo.id})">Delete</button>
+                        `;
+                        list.appendChild(li);
+                    });
+                })
+                .catch(error => {
+                    console.error('Error loading todos:', error);
+                    document.getElementById('todoList').innerHTML = '<div class="empty">Error loading todos</div>';
+                });
+        }
+
+        // Add new todo
+        function addTodo() {
+            const input = document.getElementById('todoInput');
+            const title = input.value.trim();
+            
+            if (!title) {
+                alert('Please enter a todo');
+                return;
+            }
+
+            fetch(API_URL + '/todos', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({title: title})
+            })
+            .then(response => response.json())
+            .then(data => {
+                input.value = '';
+                loadTodos();
+            })
+            .catch(error => console.error('Error adding todo:', error));
+        }
+
+        // Toggle done status
+        function toggleTodo(id, done) {
+            fetch(API_URL + '/todos/' + id, {
+                method: 'PUT',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({done: done})
+            })
+            .then(() => loadTodos())
+            .catch(error => console.error('Error updating todo:', error));
+        }
+
+        // Delete todo
+        function deleteTodo(id) {
+            if (confirm('Delete this todo?')) {
+                fetch(API_URL + '/todos/' + id, {method: 'DELETE'})
+                    .then(() => loadTodos())
+                    .catch(error => console.error('Error deleting todo:', error));
+            }
+        }
+
+        // Load todos on page startup
+        loadTodos();
+    </script>
+</body>
+</html>
